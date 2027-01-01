@@ -78,11 +78,11 @@ async function draw() {
   if (view === "job") drawJob();
   for (const b of ["wgo", "sgo"]) $(b).disabled = !on || !!draw.sending;
 }
-const card = (o, c, name, t, s, n) => el("button", { class: "card " + c, ...o }, el("i"), el("b", { textContent: name }), el("span", { textContent: t }), n ? el("small", { textContent: n }) : null);
+const card = (o, c, name, t, s, n) => el("button", { class: "card " + c, ...o }, el("i"), el("b", { textContent: name }), el("span", { textContent: t }), ...[n].flat().filter(Boolean).map(x => el("small", { textContent: x })));
 function drawJobs() {
   if (!S) return put($("jobs"), "wait", () => [el("p", { textContent: link.pc === false ? "PC가 켜지면 작업이 여기에 나와요." : "불러오는 중이에요." })]);
   const a = [...S.jobs].sort((x, y) => RANK.indexOf(x.status) - RANK.indexOf(y.status) || y.updated - x.updated);
-  put($("jobs"), JSON.stringify(a.map(j => [j.id, j.rev, j.now, ago(j.updated)])), () => a.length ? a.map(j => card({ "data-job": j.id }, j.status, j.title, (j.question ? "답 필요" : NAME[j.status]) + " · " + ago(j.updated), "", j.status === "ask" ? (j.question ? "질문에 답해 주세요" : j.asks[0]) : j.status === "working" ? j.now : j.line)) : [el("p", { textContent: "아직 작업이 없어요. 아래 단추로 시켜 보세요." })]);
+  put($("jobs"), JSON.stringify(a.map(j => [j.id, j.rev, j.now, ago(j.updated), j.line])), () => a.length ? a.map(j => card({ "data-job": j.id }, j.status, j.title, (j.question ? "답 필요" : NAME[j.status]) + " · " + ago(j.updated), "", [j.line, j.status === "ask" ? (j.question ? "질문에 답해 주세요" : j.asks[0]) : j.status === "working" ? j.now : ""])) : [el("p", { textContent: "아직 작업이 없어요. 아래 단추로 시켜 보세요." })]);
 }
 const LIVE = { busy: ["working", "작업 중"], waiting: ["ask", "PC에서 답 필요"], idle: ["queued", "열려 있음"], "": ["shipped", "닫힘"] };
 function drawTalks() {
@@ -108,7 +108,7 @@ function rich(t) {
 }
 function said(t) { const i = t.lastIndexOf("\n\n첨부 파일:\n"); return i < 0 ? t : t.slice(0, i) + "\n\n첨부: " + t.slice(i + 10).split("\n").filter(Boolean).map(f => f.split(/[\\/]/).pop()).join(", "); }
 function drawJob() {
-  const L = $("jlog"); if (!J || J.id !== jid) { put(L, "wait", () => [el("p", { textContent: "불러오는 중이에요." })]); show("gate", false); return; }
+  $("jplace").textContent = J?.id === jid && J.place || ""; const L = $("jlog"); if (!J || J.id !== jid) { put(L, "wait", () => [el("p", { textContent: "불러오는 중이에요." })]); show("gate", false); return; }
   const key = J.id + ":" + J.rev;
   if (L._k !== key) {
     const same = L._k?.startsWith(J.id + ":"), low = innerHeight + scrollY > document.body.scrollHeight - 160, kids = []; let n = 0; const steps = () => { if (n) kids.push(el("p", { class: "steps", textContent: `작업 과정 ${n}건` })); n = 0; };
@@ -133,14 +133,15 @@ function openJob(id) { jid = id; J = null; gateKey = ""; $("jlog")._k = ""; $("s
 async function send(op, a, then) { if (draw.sending) return; draw.sending = true; fail(); draw(); try { const r = await link.ask(op, a, 30000); draw.sending = false; then?.(r); } catch (e) { draw.sending = false; fail(e); } sync(); draw(); }
 function compose(t) {
   take = t; $("wtext").value = store.get("draft" + (t?.id || "")) || ""; show("wopts", !t); $("wgo").textContent = t ? "이어서 하기" : "작업 시작"; $("wnote").textContent = t ? `‘${t.name}’ 대화를 이어서 해요.` : ""; show("wnote", !!t);
-  $("wline").replaceChildren(el("option", { value: "auto", textContent: "알아서" }), ...(S?.lines || []).map(([v, n]) => el("option", { value: v, textContent: n }))); $("wline").value = "auto"; go("write"); $("wtext").focus();
+  $("wline").replaceChildren(el("option", { value: "auto", textContent: "알아서" }), ...(S?.lines || []).map(([v, n]) => el("option", { value: v, textContent: n }))); $("wdir").replaceChildren(...(S?.folders || []).map(([v, n]) => el("option", { value: v, textContent: n }))); $("wline").value = "auto"; dirs(); go("write"); $("wtext").focus();
 }
+const dirs = () => show("wdirs", $("wline").value === "vs" && $("wdir").options.length); $("wline").onchange = dirs;
 $("on").onclick = () => turnOn($("on")); $("alerton").onclick = () => Notification.permission === "denied" ? fail(Error("크롬 주소창 왼쪽의 아이콘 → 권한 → 알림에서 허용해 주세요.")) : turnOn($("alerton"));
 $("copyurl").onclick = async () => { const b = $("copyurl"); try { await navigator.clipboard.writeText(location.origin + location.pathname + (full ? "#" + full : "")); b.textContent = "복사했어요"; } catch { b.textContent = "복사하지 못했어요"; } setTimeout(() => { b.textContent = "주소 복사"; }, 2000); };
 $("gate").oninput = () => fail();
 $("back").onclick = () => history.back(); $("new").onclick = () => compose(null);
 $("wtext").oninput = () => store.set("draft" + (take?.id || ""), $("wtext").value || null);
-$("wgo").onclick = () => { const text = $("wtext").value.trim(), k = "draft" + (take?.id || ""); if (!text) return fail(Error("할 일을 적어 주세요.")); const done = r => { store.set(k, null); if (view === "write") openJob(r.id); }; take ? send("take", { id: take.id, text }, done) : send("new", { line: $("wline").value, mode: $("wmode").value, text }, done); };
+$("wgo").onclick = () => { const text = $("wtext").value.trim(), k = "draft" + (take?.id || ""); if (!text) return fail(Error("할 일을 적어 주세요.")); const done = r => { store.set(k, null); if (view === "write") openJob(r.id); }; take ? send("take", { id: take.id, text }, done) : send("new", { line: $("wline").value, mode: $("wmode").value, text, ...(!$("wdirs").hidden && { folder: $("wdir").value }) }, done); };
 $("say").onsubmit = e => { e.preventDefault(); const text = $("stext").value.trim(); if (!text) return fail(Error("보낼 내용을 적어 주세요.")); send("say", { id: jid, text }, () => { $("stext").value = ""; }); };
 $("jstop").onclick = () => { const b = $("jstop"); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "정말 멈추기"; setTimeout(() => { delete b.dataset.sure; b.textContent = "멈추기"; }, 4000); return; } send("stop", { id: jid }); };
 $("jship").onclick = () => send("ship", { id: jid }, () => history.back());
