@@ -11,7 +11,7 @@ async function keep(x) {
 self.addEventListener("push", e => {
   let d = {}; try { d = e.data.json(); } catch {}
   const title = d.t || "확인할 것이 있어요";
-  line = line.then(() => keep({ t: title, at: Date.now() })).catch(() => {});
+  line = line.then(() => self.registration.pushManager.getSubscription()).then(s => keep({ t: title, at: Date.now(), s: s ? s.endpoint.slice(-24) : "" })).catch(() => {});
   e.waitUntil(Promise.all([line, self.registration.showNotification(title, { body: d.b || "PC에서 확인해 주세요.", icon: "icon-192.png", badge: "badge.png", tag: d.g || "work", renotify: true, vibrate: [180, 80, 180], lang: "ko" })]));
 });
 self.addEventListener("notificationclick", e => {

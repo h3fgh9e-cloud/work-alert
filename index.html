@@ -17,10 +17,11 @@
 <main>
   <section id="nokey" hidden><h2>PC와 연결하기</h2><p>PC 화면의 <b>설정 → 휴대폰</b>에 나오는 QR 코드를 휴대폰 카메라로 찍어 주세요.</p></section>
   <section id="browser" hidden><h2>크롬으로 열어 주세요</h2><p>지금 브라우저에서는 알림이 오지 않을 수 있어요. 아래 단추를 눌러 <b>크롬</b>에서 이어서 해 주세요.</p><div class="row"><a id="chrome" class="btn" hidden>크롬으로 열기</a><button id="copyurl" class="sub">주소 복사</button></div></section>
-  <section id="install" hidden><h2>홈 화면에 설치</h2><p id="how">크롬 오른쪽 위 메뉴(⋮)에서 <b>홈 화면에 추가</b>를 눌러 주세요.</p><button id="add" hidden>홈 화면에 설치</button></section>
-  <section id="ask" hidden><h2>알림 켜기</h2><p>누르면 알림을 허용할지 물어봐요. <b>허용</b>을 골라 주세요.</p><button id="on">알림 켜기</button></section>
+  <section id="remove" hidden><h2>설치한 아이콘을 지워 주세요</h2><p>이 아이콘으로는 알림이 오지 않을 수 있어요. 아이콘을 길게 눌러 <b>설치 삭제</b>한 뒤, PC의 QR을 다시 찍어 크롬에서 열어 주세요.</p></section>
+  <section id="ask" hidden><h2>알림 켜기</h2><p>누르면 알림을 허용할지 물어봐요. <b>허용</b>을 골라 주세요. 전에 설치한 ‘업무 알림’ 아이콘이 있으면 먼저 <b>설치 삭제</b>해 주세요.</p><button id="on">알림 켜기</button></section>
   <section id="denied" hidden><h2>알림이 막혀 있어요</h2><p>휴대폰 <b>설정 → 애플리케이션 → 업무 알림(또는 Chrome) → 알림</b>에서 켠 뒤 이 화면을 다시 열어 주세요.</p></section>
   <section id="code" hidden><h2>연결 코드를 PC로 보내기</h2><p>카카오톡 ‘나와의 채팅’으로 보낸 뒤, PC의 <b>설정 → 휴대폰</b>에 붙여넣어 주세요.</p><textarea id="text" rows="4" readonly aria-label="연결 코드"></textarea><div class="row"><button id="share" hidden>보내기</button><button id="copy" class="sub">복사</button></div></section>
+  <section id="pin" hidden><h2>홈 화면에 바로가기 두기 (선택)</h2><p>크롬 오른쪽 위 메뉴(⋮) → <b>홈 화면에 추가</b> → <b>바로가기 만들기</b>를 누르세요. <b>설치</b>는 고르지 마세요.</p></section>
   <section id="list" hidden><h2>최근 알림</h2><ul id="log"></ul></section>
   <button id="again" class="link" hidden>연결 코드 다시 보기</button>
   <p id="err" role="alert" hidden></p>
