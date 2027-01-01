@@ -118,7 +118,7 @@ function drawJob() {
     L.replaceChildren(...kids); L._k = key;
     if (!same || low) requestAnimationFrame(() => { const last = [...L.querySelectorAll(".say")].pop(); J?.status === "done" && last ? last.scrollIntoView({ block: "start" }) : scrollTo(0, document.body.scrollHeight); });
   }
-  const run = ["working", "ask", "queued"].includes(J.status); show("jstop", run); show("jship", J.status === "done" || J.status === "stopped"); $("jship").textContent = J.status === "done" ? "완료 처리" : "그만두기";
+  const run = ["working", "ask", "queued"].includes(J.status); show("jstop", run); show("jship", J.status === "done" || J.status === "stopped"); show("shipnote", J.status === "done"); $("jship").textContent = J.status === "done" ? "완료 처리" : "그만두기";
   const p = J.pending[0], gk = p ? p.rid : ""; show("gate", !!p); show("stext", !p); show("sgo", !p); if (gk === gateKey) return; gateKey = gk; if (!p) return;
   const G = $("gate");
   if (p.questions) G.replaceChildren(el("h2", { textContent: "질문에 답해 주세요" }), ...p.questions.map((q, i) => el("fieldset", { "data-q": i }, el("legend", { textContent: q.question }), ...q.options.map(o => el("label", { class: "opt" }, el("input", { type: q.multiSelect ? "checkbox" : "radio", name: "q" + i, value: o.label }), el("span", {}, el("b", { textContent: o.label }), o.description ? el("small", { textContent: o.description }) : null))), el("input", { type: "text", placeholder: "직접 답하기", "aria-label": "직접 답하기" }))), el("button", { "data-ans": "allow", textContent: "답 보내기" }));
