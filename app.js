@@ -5,6 +5,8 @@ const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, 
 const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const installed = matchMedia("(display-mode: standalone)").matches;
+// 웨일, 삼성 인터넷, 앱 안 브라우저는 연결은 되어도 알림이 안 뜨는 일이 있어 크롬으로 보낸다
+const android = /Android/.test(navigator.userAgent), other = android && /Whale|SamsungBrowser|KAKAOTALK|NAVER|EdgA|Firefox|OPR|; wv\)/i.test(navigator.userAgent);
 let reg = null, offer = null, codeOpen = false;
 
 const hash = location.hash.slice(1);
@@ -17,11 +19,13 @@ function when(t) { const d = new Date(t), h = String(d.getHours()).padStart(2, "
 function phoneName() { const m = navigator.userAgent.match(/Android[^;]*;\s*([^;)]+)/); return m && m[1].trim() !== "K" ? m[1].trim() : /Android/.test(navigator.userAgent) ? "갤럭시" : "이 기기"; }
 
 async function draw() {
-  const can = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const can = !other && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const perm = can ? Notification.permission : "", log = await readLog();
   const sub = reg && perm === "granted" ? await reg.pushManager.getSubscription() : null;
   const mine = sub && key() && b64(sub.options.applicationServerKey) === key(), linked = mine && (store.get("linked") === sub.endpoint || log.length > 0);
-  show("browser", !can); show("nokey", can && !key());
+  show("browser", !can); show("chrome", android);
+  $("chrome").href = `intent://${location.host}${location.pathname}${key() ? "#" + key() : ""}#Intent;scheme=https;package=com.android.chrome;end`;
+  show("nokey", can && !key());
   show("install", can && !!key() && !installed && !linked); show("add", !!offer); show("how", !offer);
   show("ask", can && !!key() && perm !== "denied" && !mine); show("denied", can && perm === "denied");
   show("code", !!mine && (!linked || codeOpen)); show("again", !!linked && !codeOpen);
