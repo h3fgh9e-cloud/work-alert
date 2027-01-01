@@ -2,30 +2,49 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0f1823">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';img-src 'self';manifest-src 'self';worker-src 'self';connect-src 'self';base-uri 'none';form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';img-src 'self';manifest-src 'self';worker-src 'self';connect-src 'self' wss://work-relay.haircutbshot.workers.dev;base-uri 'none';form-action 'none'">
 <title>업무 알림</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><h1>업무 알림</h1><p id="state" role="status">확인하는 중</p></header>
-<main>
+<header><button id="back" aria-label="목록으로" hidden>‹</button><div><h1 id="title">업무 알림</h1><p id="state" role="status">확인하는 중</p></div></header>
+
+<main id="setup" hidden>
   <section id="nokey" hidden><h2>PC와 연결하기</h2><p>PC 화면의 <b>설정 → 휴대폰</b>에 나오는 QR 코드를 휴대폰 카메라로 찍어 주세요.</p></section>
   <section id="browser" hidden><h2>크롬으로 열어 주세요</h2><p>지금 브라우저에서는 알림이 오지 않을 수 있어요. 아래 단추를 눌러 <b>크롬</b>에서 이어서 해 주세요.</p><div class="row"><a id="chrome" class="btn" hidden>크롬으로 열기</a><button id="copyurl" class="sub">주소 복사</button></div></section>
   <section id="remove" hidden><h2>설치한 아이콘을 지워 주세요</h2><p>이 아이콘으로는 알림이 오지 않을 수 있어요. 아이콘을 길게 눌러 <b>설치 삭제</b>한 뒤, PC의 QR을 다시 찍어 크롬에서 열어 주세요.</p></section>
-  <section id="ask" hidden><h2>알림 켜기</h2><p>누르면 알림을 허용할지 물어봐요. <b>허용</b>을 골라 주세요. 전에 설치한 ‘업무 알림’ 아이콘이 있으면 먼저 <b>설치 삭제</b>해 주세요.</p><button id="on">알림 켜기</button></section>
-  <section id="denied" hidden><h2>알림이 막혀 있어요</h2><p>휴대폰 <b>설정 → 애플리케이션 → 업무 알림(또는 Chrome) → 알림</b>에서 켠 뒤 이 화면을 다시 열어 주세요.</p></section>
-  <section id="code" hidden><h2>연결 코드를 PC로 보내기</h2><p>카카오톡 ‘나와의 채팅’으로 보낸 뒤, PC의 <b>설정 → 휴대폰</b>에 붙여넣어 주세요.</p><textarea id="text" rows="4" readonly aria-label="연결 코드"></textarea><div class="row"><button id="share" hidden>보내기</button><button id="copy" class="sub">복사</button></div></section>
-  <section id="pin" hidden><h2>홈 화면에 바로가기 두기 (선택)</h2><p>크롬 오른쪽 위 메뉴(⋮) → <b>홈 화면에 추가</b> → <b>바로가기 만들기</b>를 누르세요. <b>설치</b>는 고르지 마세요.</p></section>
-  <section id="list" hidden><h2>최근 알림</h2><ul id="log"></ul></section>
-  <button id="again" class="link" hidden>연결 코드 다시 보기</button>
-  <p id="err" role="alert" hidden></p>
+  <section id="join" hidden><h2>이 휴대폰을 PC와 연결하기</h2><p>누르면 알림을 허용할지 물어봐요. <b>허용</b>을 골라 주세요. 전에 설치한 ‘업무 알림’ 아이콘이 있으면 먼저 <b>설치 삭제</b>해 주세요.</p><button id="on">연결하고 알림 켜기</button></section>
+  <section id="expired" hidden><h2>QR을 다시 찍어 주세요</h2><p>이 QR은 이미 썼거나 시간이 지났어요. 또는 PC에서 연결을 끊었어요. PC의 <b>설정 → 휴대폰</b>에서 새 QR을 찍어 주세요.</p></section>
 </main>
+
+<main id="home" hidden>
+  <p id="noalert" class="warn" hidden>알림이 꺼져 있어요. <button id="alerton" class="link">알림 켜기</button></p>
+  <nav class="tabs" role="tablist"><button role="tab" data-tab="jobs">작업</button><button role="tab" data-tab="talks">VSCode 대화</button><button role="tab" data-tab="log">알림</button></nav>
+  <div id="jobs" class="list"></div><div id="talks" class="list" hidden></div>
+  <div id="log" class="list" hidden></div>
+  <button id="new" class="float">지시하기</button>
+</main>
+
+<main id="write" hidden>
+  <p id="wnote"></p>
+  <div id="wopts"><label for="wline">업무</label><select id="wline"></select><label for="wmode">파일을 고칠 때</label><select id="wmode"><option value="ask">하나씩 승인받기</option><option value="edits">승인 없이 고치기</option></select></div>
+  <label for="wtext">할 일</label><textarea id="wtext" rows="7" placeholder="말하듯이 적어 주세요"></textarea>
+  <button id="wgo">작업 시작</button>
+</main>
+
+<main id="job" hidden>
+  <div id="jlog" tabindex="0" aria-label="진행 기록"></div>
+  <div id="gate" hidden></div>
+  <form id="say"><textarea id="stext" rows="2" aria-label="추가 지시" placeholder="고칠 점이나 다음에 할 일"></textarea><div class="row"><button type="button" id="jstop" class="sub" hidden>멈추기</button><button type="button" id="jship" class="sub" hidden>완료 처리</button><button id="sgo">보내기</button></div></form>
+</main>
+<p id="err" role="alert" hidden></p>
+<script src="link.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
