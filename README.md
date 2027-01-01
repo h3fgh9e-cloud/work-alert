@@ -1,4 +1,4 @@
 # work-alert
 
-A small installable page that receives web push notifications from a paired PC.
-It has no server and stores nothing outside the phone.
+A small page that pairs a phone with a PC: push notifications, a task list, instructions and approvals.
+Messages are end-to-end encrypted with a key created on the phone during pairing. The relay in between only forwards ciphertext and stores nothing.
