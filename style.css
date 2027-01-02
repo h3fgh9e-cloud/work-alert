@@ -19,6 +19,7 @@ button.link{width:auto;min-height:44px;padding:4px 8px;background:none;color:#8e
 .card b{font-weight:600;line-height:1.45}.card span,.card small{grid-column:2;color:#a9bccb;font-size:15px;line-height:1.5}.card.ask span{color:#f6cf74}.card small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .line{display:flex;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid #1e2d3f}.line time{color:#a9bccb;white-space:nowrap;font-size:15px}
 .float{position:fixed;left:18px;right:18px;bottom:18px;width:auto;max-width:604px;margin:0 auto;min-height:58px;font-size:18px;box-shadow:0 6px 24px rgba(0,0,0,.6);z-index:2}
+#wlog{border-bottom:1px solid #263749;margin-bottom:16px;max-height:55vh;overflow:auto}#off{background:#1b2633;border-radius:6px;padding:14px;margin:0 0 14px}#off h2{font-size:17px;margin:0 0 6px}#off p{margin:0 0 6px;color:#c9d6e0}
 label{display:block;margin:0 0 6px;color:#a9bccb;font-size:15.5px}
 textarea,select,input[type=text]{width:100%;background:#0a1018;color:#e3ebf2;border:1px solid #3a5065;border-radius:6px;padding:12px;margin:0 0 14px;min-height:50px;line-height:1.5;resize:vertical}textarea::placeholder,input::placeholder{color:#8fa3b4}
 .say{margin:0 0 12px}.say p{margin:0 0 9px}.say h3{font-size:18px;margin:16px 0 6px}.say .li{padding-left:16px;text-indent:-12px}.say .tr{border-bottom:1px solid #263749;padding-bottom:6px}

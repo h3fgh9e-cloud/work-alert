@@ -5,7 +5,7 @@ const b64 = b => { let s = ""; for (const x of new Uint8Array(b)) s += String.fr
 const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
 
 class Link {
-  constructor(room, secret, changed) { this.room = room; this.changed = changed; this.pc = null; this.paired = null; this.s = null; this.n = 0; this.wait = new Map(); this.ws = null; this.rest = 1000; this.ready = this.keys(unb64(secret)); }
+  constructor(room, secret, changed) { this.room = room; this.changed = changed; this.pc = null; this.why = ""; this.at = 0; this.paired = null; this.s = null; this.n = 0; this.wait = new Map(); this.ws = null; this.rest = 1000; this.ready = this.keys(unb64(secret)); }
   swap(secret) { this.s = null; return this.ready = this.keys(unb64(secret)); }
   async keys(secret) {
     const k = await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]), mac = t => crypto.subtle.sign("HMAC", k, new TextEncoder().encode(t));
@@ -25,7 +25,7 @@ class Link {
   async got(raw, ws) {
     if (raw === "pong" || this.ws !== ws) return;
     const m = JSON.parse(raw);
-    if ("pc" in m) { const was = this.pc; this.pc = m.pc; if (!m.pc) this.s = null; this.changed(); if (m.pc && (!was || !this.s)) await this.hello(); return; }
+    if ("pc" in m) { const was = this.pc; this.pc = m.pc; this.why = m.why || ""; this.at = m.at || 0; if (!m.pc) this.s = null; this.changed(); if (m.pc && (!was || !this.s)) await this.hello(); return; }
     if (m.d !== this.dev) return;
     const r = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(m.n) }, this.down, unb64(m.c)))), w = this.wait.get(r.id);
     if (!w) return; this.wait.delete(r.id); clearTimeout(w.t);
@@ -39,9 +39,9 @@ class Link {
   }
   async hello() {
     try { const r = await this.raw({ op: "hello" }, 6000); this.s = r.s; this.n = 0; this.paired = r.paired; }
-    catch (e) { if (e.late) this.paired = false; }   // PC가 모르는 열쇠에는 대답하지 않는다
+    catch (e) { if (e.late && this.pc) this.paired = false; }   // PC가 모르는 열쇠에는 대답하지 않는다. PC와 끊겨서 대답이 없던 것은 빼고
     this.changed();
   }
   /* 차례로 보낸다. 번호가 뒤섞이면 PC가 예전 글로 보고 버린다 */
-  ask(op, a, ms) { const go = async () => { if (!this.s) { if (!this.pc) throw Error("PC가 꺼져 있거나 절전 중이에요."); await this.hello(); } try { return await this.raw({ op, a, s: this.s, n: ++this.n }, ms); } catch (e) { if (!e.again) throw e; await this.hello(); return this.raw({ op, a, s: this.s, n: ++this.n }, ms); } }; const p = (this.line || Promise.resolve()).then(go, go); this.line = p.catch(() => {}); return p; }
+  ask(op, a, ms) { const go = async () => { if (!this.s) { if (!this.pc) throw Error(this.why === "off" ? "PC의 업무 공장이 꺼져 있어요. PC에서 켜 주세요." : "PC와 연결되지 않았어요. PC가 절전 중이거나 꺼졌을 수 있어요."); await this.hello(); } try { return await this.raw({ op, a, s: this.s, n: ++this.n }, ms); } catch (e) { if (!e.again) throw e; await this.hello(); return this.raw({ op, a, s: this.s, n: ++this.n }, ms); } }; const p = (this.line || Promise.resolve()).then(go, go); this.line = p.catch(() => {}); return p; }
 }

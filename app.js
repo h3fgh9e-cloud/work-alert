@@ -16,6 +16,11 @@ const link = full && !other && !(android && installed) ? new Link(room, secret, 
 const NAME = { queued: "순서 대기", working: "작업 중", ask: "승인 필요", done: "결과 확인", stopped: "멈춤", shipped: "완료" }, RANK = ["ask", "done", "stopped", "working", "queued", "shipped"];
 const fail = e => { $("err").textContent = e ? e.message || String(e) : ""; show("err", !!e); if (e) setTimeout(() => { if ($("err").textContent === (e.message || String(e))) show("err", false); }, 7000); };
 const ago = t => { const s = Math.max(0, Date.now() / 1000 + skew - t); return s < 60 ? "방금" : s < 3600 ? Math.floor(s / 60) + "분 전" : s < 86400 ? Math.floor(s / 3600) + "시간 전" : Math.floor(s / 86400) + "일 전"; };
+const when = t => { if (!t) return ""; const d = new Date(t), h = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); return d.toDateString() === new Date().toDateString() ? h : `${d.getMonth() + 1}/${d.getDate()} ${h}`; };
+/* PC와 닿지 않을 때의 이유. off: 업무 공장을 직접 끔, lost: 연결이 끊김(절전, 전원, 인터넷), 빈 값: 모름(예전 판으로 꺼짐) */
+const offText = () => link.why === "off" ? ["업무 공장이 꺼져 있어요" + (link.at ? ` · ${when(link.at)}에 끔` : ""), "PC에서 바탕화면의 업무 공장 아이콘을 눌러 켜 주세요. 휴대폰에서는 켤 수 없어요."]
+  : link.why === "lost" ? ["PC와 연결이 끊겼어요" + (link.at ? ` · ${when(link.at)}부터` : ""), "PC가 절전 중이거나 꺼졌거나, 인터넷이 끊겼을 수 있어요. 업무 공장은 켜져 있었으니 PC가 깨어나면 저절로 이어져요."]
+  : ["PC와 연결되지 않았어요", "업무 공장이 꺼져 있거나 PC가 절전 중이에요. 업무 공장은 PC에서 켜야 해요."];
 const phoneName = () => { const m = navigator.userAgent.match(/Android[^;]*;\s*([^;)]+)/); return m && m[1].trim() !== "K" ? m[1].trim() : android ? "갤럭시" : "이 기기"; };
 async function readLog() { try { const r = await (await caches.open("work-alert")).match("log"); return r ? await r.json() : []; } catch { return []; } }
 
@@ -52,9 +57,9 @@ async function sync() {
   if (link.paired && link.s && !busy) {
     busy = true;
     try {
-      if (view === "job" && jid) { const id = jid, r = await link.ask("job", { id, rev: J?.id === id ? J.rev : -1 }); skew = r.now - Date.now() / 1000; if (id === jid) { if (r.same) J.doing = r.doing; else J = r; } }
+      if (view === "job" && jid) { const id = jid, r = await link.ask("job", { id, rev: J?.id === id ? J.rev : -1, pk: J?.id === id ? J.pk : "" }); skew = r.now - Date.now() / 1000; if (id === jid) { if (r.same) J.doing = r.doing; else J = r; } }
       else if (view === "home" && tab === "talks") { T = await link.ask("talks"); skew = T.now - Date.now() / 1000; }
-      else if (view !== "job") { S = await link.ask("state"); skew = S.now - Date.now() / 1000; }
+      else if (view !== "job") { S = await link.ask("state"); skew = S.now - Date.now() / 1000; store.set("last", JSON.stringify({ ...S, seen: Date.now() })); }
     } catch (e) { if (/꺼 두었어요|찾지 못했어요/.test(e.message)) { fail(e); if (view === "job") go("home"); } }
     busy = false; renew(); draw();
   }
@@ -70,7 +75,7 @@ async function draw() {
   show("join", !!link && link.paired === false && !!link.s); show("expired", !!link && link.paired === false && !link.s);
   $("chrome").href = `intent://${location.host}${location.pathname}${full ? "#" + full : ""}#Intent;scheme=https;package=com.android.chrome;end`;
   $("title").textContent = !ready || view === "home" ? "업무 알림" : view === "write" ? (take ? "이어서 하기" : "지시하기") : J?.title || "작업";
-  const on = link?.pc && link.s; $("state").textContent = !link ? "아직 연결되지 않았어요" : link.pc === null ? "연결하는 중" : !link.pc ? "PC가 꺼져 있거나 절전 중이에요" : !ready ? "PC를 찾았어요" : view === "job" && J ? (J.pending[0]?.questions ? "답 필요" : NAME[J.status]) + (J.status === "working" && J.doing ? " · " + J.doing : "") : "PC와 연결됨"; $("state").className = on && ready ? "on" : "";
+  const on = link?.pc && link.s; $("state").textContent = !link ? "아직 연결되지 않았어요" : link.pc === null ? "연결하는 중" : !link.pc ? offText()[0] : !ready ? "PC를 찾았어요" : view === "job" && J ? (J.pending[0]?.questions ? "답 필요" : NAME[J.status]) + (J.status === "working" && J.doing ? " · " + J.doing : "") : "PC와 연결됨"; $("state").className = on && ready ? "on" : "";
   if (!ready) return;
   show("noalert", perm !== "granted" || !store.get("sub"));
   for (const t of ["jobs", "talks", "log"]) show(t, tab === t); document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab)); show("new", tab === "jobs");
@@ -80,14 +85,15 @@ async function draw() {
 }
 const card = (o, c, name, t, s, n) => el("button", { class: "card " + c, ...o }, el("i"), el("b", { textContent: name }), el("span", { textContent: t }), ...[n].flat().filter(Boolean).map(x => el("small", { textContent: x })));
 function drawJobs() {
-  if (!S) return put($("jobs"), "wait", () => [el("p", { textContent: link.pc === false ? "PC가 켜지면 작업이 여기에 나와요." : "불러오는 중이에요." })]);
-  const a = [...S.jobs].sort((x, y) => RANK.indexOf(x.status) - RANK.indexOf(y.status) || y.updated - x.updated);
-  put($("jobs"), JSON.stringify(a.map(j => [j.id, j.rev, j.now, ago(j.updated), j.line])), () => a.length ? a.map(j => card({ "data-job": j.id }, j.status, j.title, (j.question ? "답 필요" : NAME[j.status]) + " · " + ago(j.updated), "", [j.line, j.status === "ask" ? (j.question ? "질문에 답해 주세요" : j.asks[0]) : j.status === "working" ? j.now : ""])) : [el("p", { textContent: "아직 작업이 없어요. 아래 단추로 시켜 보세요." })]);
+  const off = link.pc === false, L = S || off && (() => { try { return JSON.parse(store.get("last")); } catch { return null; } })(), box = () => { const [h, p] = offText(); return el("div", { id: "off" }, el("h2", { textContent: h }), el("p", { textContent: p }), L && !S ? el("p", { textContent: `아래는 ${when(L.seen)}에 마지막으로 본 목록이에요. 누르면 PC와 다시 이어진 뒤에 열려요.` }) : null); };
+  if (!L) return put($("jobs"), "wait" + off + link.why, () => off ? [box()] : [el("p", { textContent: "불러오는 중이에요." })]);
+  const a = [...L.jobs].sort((x, y) => RANK.indexOf(x.status) - RANK.indexOf(y.status) || y.updated - x.updated);
+  put($("jobs"), off + link.why + JSON.stringify(a.map(j => [j.id, j.rev, j.now, ago(j.updated), j.line])), () => [...(off ? [box()] : []), ...(a.length ? a.map(j => card({ "data-job": j.id }, j.status, j.title, (j.question ? "답 필요" : NAME[j.status]) + " · " + ago(j.updated), "", [j.line, j.status === "ask" ? (j.question ? "질문에 답해 주세요" : j.asks[0]) : j.status === "working" ? j.now : ""])) : [el("p", { textContent: "아직 작업이 없어요. 아래 버튼으로 시켜 보세요." })])]);
 }
 const LIVE = { busy: ["working", "작업 중"], waiting: ["ask", "PC에서 답 필요"], idle: ["queued", "열려 있음"], "": ["shipped", "닫힘"] };
 function drawTalks() {
-  if (!T) return put($("talks"), "wait", () => [el("p", { textContent: "불러오는 중이에요." })]);
-  put($("talks"), JSON.stringify(T.talks.map(t => [t.id, t.status, t.name, ago(t.at)])), () => [el("p", { textContent: "누르면 그 대화를 복사해 이어서 시켜요. VSCode의 원래 대화는 바뀌지 않아요." }), ...T.talks.map(t => { const [c, n] = LIVE[t.status] || LIVE.idle; return card({ "data-talk": t.id, disabled: t.status === "busy" || t.status === "waiting" }, c, t.name, n + " · " + ago(t.at), "", t.folder); })]);
+  if (!T) return put($("talks"), "wait" + link.pc + link.why, () => link.pc === false ? [el("div", { id: "off" }, el("h2", { textContent: offText()[0] }), el("p", { textContent: offText()[1] }))] : [el("p", { textContent: "불러오는 중이에요." })]);
+  put($("talks"), JSON.stringify(T.talks.map(t => [t.id, t.status, t.name, ago(t.at)])), () => [el("p", { textContent: "누르면 지금까지의 대화가 보이고 이어서 시킬 수 있어요. VSCode에서 닫힌 대화는 같은 대화에, 열려 있는 대화는 복사본으로 이어져요." }), ...T.talks.map(t => { const [c, n] = LIVE[t.status] || LIVE.idle; return card({ "data-talk": t.id, disabled: t.status === "busy" || t.status === "waiting" }, c, t.name, n + " · " + ago(t.at), "", t.folder); })]);
 }
 async function drawLog() {
   const a = await readLog(); put($("log"), JSON.stringify(a.map(x => x.at)), () => a.length ? a.map(x => { const d = new Date(x.at), h = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); return el("div", { class: "line" }, el("span", { textContent: x.t }), el("time", { textContent: d.toDateString() === new Date().toDateString() ? h : `${d.getMonth() + 1}/${d.getDate()} ${h}` })); }) : [el("p", { textContent: "아직 받은 알림이 없어요." })]);
@@ -107,13 +113,19 @@ function rich(t) {
   return out;
 }
 function said(t) { const i = t.lastIndexOf("\n\n첨부 파일:\n"); return i < 0 ? t : t.slice(0, i) + "\n\n첨부: " + t.slice(i + 10).split("\n").filter(Boolean).map(f => f.split(/[\\/]/).pop()).join(", "); }
+/* 기록 한 묶음을 그린다. 작업 과정(도구 사용)은 건수만 보인다 */
+function logKids(log, more) {
+  const kids = []; let n = 0; const steps = () => { if (n) kids.push(el("p", { class: "steps", textContent: `작업 과정 ${n}건` })); n = 0; };
+  if (more) kids.push(el("p", { class: "steps", textContent: more === true ? "앞의 기록은 길어서 PC에서 봐 주세요." : `앞의 기록 ${more}건은 길어서 PC에서 봐 주세요.` }));
+  for (const e of log) { if (e.k === "tool") { n++; continue; } steps(); kids.push(e.k === "text" ? el("div", { class: "say" }, ...rich(e.x)) : el("div", { class: "say " + e.k, textContent: said(e.x) + (e.w ? "\n(지금 하는 일이 끝나면 이어서 해요)" : "") })); } steps();
+  return kids;
+}
 function drawJob() {
   $("jplace").textContent = J?.id === jid && J.place || ""; const L = $("jlog"); if (!J || J.id !== jid) { put(L, "wait", () => [el("p", { textContent: "불러오는 중이에요." })]); show("gate", false); return; }
-  const key = J.id + ":" + J.rev;
+  const key = J.id + ":" + J.rev + ":" + J.pk;
   if (L._k !== key) {
-    const same = L._k?.startsWith(J.id + ":"), low = innerHeight + scrollY > document.body.scrollHeight - 160, kids = []; let n = 0; const steps = () => { if (n) kids.push(el("p", { class: "steps", textContent: `작업 과정 ${n}건` })); n = 0; };
-    if (J.more) kids.push(el("p", { class: "steps", textContent: `앞의 기록 ${J.more}건은 PC에서 봐 주세요.` }));
-    for (const e of J.log) { if (e.k === "tool") { n++; continue; } steps(); kids.push(e.k === "text" ? el("div", { class: "say" }, ...rich(e.x)) : el("div", { class: "say " + e.k, textContent: said(e.x) + (e.w ? "\n(지금 하는 일이 끝나면 이어서 해요)" : "") })); } steps();
+    const same = L._k?.startsWith(J.id + ":"), low = innerHeight + scrollY > document.body.scrollHeight - 160, kids = [];
+    kids.push(...logKids(J.log, J.more));
     if (J.files.length) kids.push(el("p", { class: "steps", textContent: "만든 파일(PC에 있어요): " + J.files.join(", ") }));
     L.replaceChildren(...kids); L._k = key;
     if (!same || low) requestAnimationFrame(() => { const last = [...L.querySelectorAll(".say")].pop(); J?.status === "done" && last ? last.scrollIntoView({ block: "start" }) : scrollTo(0, document.body.scrollHeight); });
@@ -132,16 +144,24 @@ addEventListener("popstate", () => { if (view !== "home") go("home", false); });
 function openJob(id) { jid = id; J = null; gateKey = ""; $("jlog")._k = ""; $("stext").value = ""; go("job", view === "home"); }
 async function send(op, a, then) { if (draw.sending) return; draw.sending = true; fail(); draw(); try { const r = await link.ask(op, a, 30000); draw.sending = false; then?.(r); } catch (e) { draw.sending = false; fail(e); } sync(); draw(); }
 function compose(t) {
-  take = t; $("wtext").value = store.get("draft" + (t?.id || "")) || ""; show("wopts", !t); $("wgo").textContent = t ? "이어서 하기" : "작업 시작"; $("wnote").textContent = t ? `‘${t.name}’ 대화를 이어서 해요.` : ""; show("wnote", !!t);
+  take = t; show("wlog", !!t); $("wlog").replaceChildren(); if (t) talkLoad(t.id);
+  $("wmode").value = ["auto", "edits", "ask"].includes(store.get("mode")) ? store.get("mode") : "auto";
+  $("wtext").value = store.get("draft" + (t?.id || "")) || ""; show("wopts", !t); $("wgo").textContent = t ? "이어서 하기" : "작업 시작"; $("wnote").textContent = t ? `‘${t.name}’ 대화를 이어서 해요.` : ""; show("wnote", !!t);
   $("wline").replaceChildren(el("option", { value: "auto", textContent: "알아서" }), ...(S?.lines || []).map(([v, n]) => el("option", { value: v, textContent: n }))); $("wdir").replaceChildren(...(S?.folders || []).map(([v, n]) => el("option", { value: v, textContent: n }))); $("wline").value = "auto"; dirs(); go("write"); $("wtext").focus();
 }
+async function talkLoad(id) {
+  const W = $("wlog"); W.replaceChildren(el("p", { class: "steps", textContent: "지금까지의 대화를 불러오는 중이에요." }));
+  try { const r = await link.ask("talk", { id }, 30000); if (take?.id !== id) return; W.replaceChildren(...logKids(r.log, r.more)); requestAnimationFrame(() => { W.scrollTop = W.scrollHeight; }); }
+  catch (e) { if (take?.id === id) W.replaceChildren(el("p", { class: "steps", textContent: "대화 내용을 불러오지 못했어요. " + e.message })); }
+}
+$("wmode").onchange = () => store.set("mode", $("wmode").value);
 const dirs = () => show("wdirs", $("wline").value === "vs" && $("wdir").options.length); $("wline").onchange = dirs;
 $("on").onclick = () => turnOn($("on")); $("alerton").onclick = () => Notification.permission === "denied" ? fail(Error("크롬 주소창 왼쪽의 아이콘 → 권한 → 알림에서 허용해 주세요.")) : turnOn($("alerton"));
 $("copyurl").onclick = async () => { const b = $("copyurl"); try { await navigator.clipboard.writeText(location.origin + location.pathname + (full ? "#" + full : "")); b.textContent = "복사했어요"; } catch { b.textContent = "복사하지 못했어요"; } setTimeout(() => { b.textContent = "주소 복사"; }, 2000); };
 $("gate").oninput = () => fail();
 $("back").onclick = () => history.back(); $("new").onclick = () => compose(null);
 $("wtext").oninput = () => store.set("draft" + (take?.id || ""), $("wtext").value || null);
-$("wgo").onclick = () => { const text = $("wtext").value.trim(), k = "draft" + (take?.id || ""); if (!text) return fail(Error("할 일을 적어 주세요.")); const done = r => { store.set(k, null); if (view === "write") openJob(r.id); }; take ? send("take", { id: take.id, text }, done) : send("new", { line: $("wline").value, mode: $("wmode").value, text, ...(!$("wdirs").hidden && { folder: $("wdir").value }) }, done); };
+$("wgo").onclick = () => { const text = $("wtext").value.trim(), k = "draft" + (take?.id || ""); if (!text) return fail(Error("할 일을 적어 주세요.")); const done = r => { store.set(k, null); if (view === "write") openJob(r.id); }; take ? send("take", { id: take.id, text, mode: $("wmode").value }, done) : send("new", { line: $("wline").value, mode: $("wmode").value, text, ...(!$("wdirs").hidden && { folder: $("wdir").value }) }, done); };
 $("say").onsubmit = e => { e.preventDefault(); const text = $("stext").value.trim(); if (!text) return fail(Error("보낼 내용을 적어 주세요.")); send("say", { id: jid, text }, () => { $("stext").value = ""; }); };
 $("jstop").onclick = () => { const b = $("jstop"); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "정말 멈추기"; setTimeout(() => { delete b.dataset.sure; b.textContent = "멈추기"; }, 4000); return; } send("stop", { id: jid }); };
 $("jship").onclick = () => send("ship", { id: jid }, () => history.back());

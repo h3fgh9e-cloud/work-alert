@@ -33,7 +33,8 @@
 
 <main id="write" hidden>
   <p id="wnote"></p>
-  <div id="wopts"><label for="wline">업무</label><select id="wline"></select><div id="wdirs" hidden><label for="wdir">일할 폴더</label><select id="wdir"></select></div><label for="wmode">파일을 고칠 때</label><select id="wmode"><option value="ask">하나씩 승인받기</option><option value="edits">승인 없이 고치기</option></select></div>
+  <div id="wlog" aria-label="지금까지의 대화" hidden></div>
+  <div id="wopts"><label for="wline">업무</label><select id="wline"></select><div id="wdirs" hidden><label for="wdir">일할 폴더</label><select id="wdir"></select></div></div><label for="wmode">승인 방식</label><select id="wmode"><option value="auto">알아서 진행 (위험한 일만 물어봄)</option><option value="edits">파일 수정만 알아서</option><option value="ask">모두 하나씩 승인</option></select>
   <label for="wtext">할 일</label><textarea id="wtext" rows="7" placeholder="말하듯이 적어 주세요"></textarea>
   <button id="wgo">작업 시작</button>
 </main>
