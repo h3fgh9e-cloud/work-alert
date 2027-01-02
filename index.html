@@ -10,7 +10,7 @@
 <title>업무 알림</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="style.css?v=28">
 </head>
 <body>
 <!-- 연결 전 안내 -->
@@ -38,6 +38,7 @@
     <header class="bar"><div><h1 id="stitle">업무 현황</h1><p id="state" role="status">확인하는 중</p></div></header>
     <div class="scroll" id="sscroll">
       <p id="noalert" class="warn" hidden>알림이 꺼져 있어요. <button id="alerton" class="link">알림 켜기</button></p>
+      <p id="oldpc" class="warn" hidden>PC의 업무 공장이 예전 판이에요. PC에서 창을 닫고 바탕화면 아이콘으로 다시 열어야 VSCode 대화 내용이 보여요.</p>
       <div id="now" class="pane"></div><p id="upd" class="meta upd" hidden></p>
       <div id="jobs" class="pane" hidden>
         <div class="tools"><div class="chips" id="fchips" role="group" aria-label="상태로 거르기"></div><input id="q" type="search" placeholder="제목이나 업무로 찾기" aria-label="작업 찾기" autocomplete="off"></div>
@@ -50,7 +51,7 @@
   </section>
 
   <section id="main" aria-label="내용">
-    <header class="bar"><button id="back" class="icon" aria-label="목록으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div><h1 id="title">작업</h1><p id="jstate"></p></div><button type="button" id="jstop" class="sub hact" hidden>멈추기</button><button type="button" id="jship" class="sub hact" hidden>완료 처리</button></header>
+    <header class="bar"><button id="back" class="icon" aria-label="목록으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div><h1 id="title">작업</h1><p id="jstate"></p></div><button type="button" id="tload" class="sub hact" hidden>새로 불러오기</button><button type="button" id="jstop" class="sub hact" hidden>멈추기</button><button type="button" id="jship" class="sub hact" hidden>완료 처리</button></header>
     <div class="scroll" id="mscroll">
       <div id="empty" class="empty"><p>왼쪽에서 작업을 누르면 여기에 내용이 보여요.</p><button id="new2">지시하기</button></div>
       <div id="jview" hidden>
@@ -63,7 +64,7 @@
         <p id="wnote" class="meta"></p>
         <fieldset id="wlines"><legend>어느 업무인가요?</legend><div class="chips" id="wchips"></div></fieldset>
         <div id="wdirs" hidden><label for="wdir">일할 폴더</label><select id="wdir"></select></div>
-        <fieldset><legend>승인 방식</legend><div class="seg" id="wmode">
+        <fieldset id="wmodes"><legend>승인 방식</legend><div class="seg" id="wmode">
           <label><input type="radio" name="wmode" value="auto"><span>알아서 진행</span></label>
           <label><input type="radio" name="wmode" value="edits"><span>수정만 알아서</span></label>
           <label><input type="radio" name="wmode" value="ask"><span>하나씩 승인</span></label>
@@ -76,12 +77,13 @@
     <footer id="mfoot">
       <div id="gate" hidden></div>
       <form id="say" class="dock" hidden><textarea id="stext" rows="1" aria-label="추가 지시" placeholder="고칠 점이나 다음에 할 일"></textarea><button id="sgo">보내기</button></form>
+      <p id="wbusy" class="meta" hidden>VSCode에서 작업 중이에요. 내용은 저절로 새로 받고, 끝나면 여기서 이어서 시킬 수 있어요.</p>
       <div id="wfoot" class="dock" hidden><button id="wgo">작업 시작</button></div>
     </footer>
   </section>
 </div>
 <p id="err" role="alert" hidden></p>
-<script src="link.js?v=27"></script>
-<script src="app.js?v=27"></script>
+<script src="link.js?v=28"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>

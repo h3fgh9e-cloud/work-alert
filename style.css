@@ -118,7 +118,7 @@ code{background:var(--s3);border-radius:4px;padding:1px 5px;font-size:14.5px}
 #tobottom svg{width:18px;height:18px}
 #wlog{border-top:1px solid var(--ln);padding-top:14px}
 #err{position:fixed;left:16px;right:16px;bottom:calc(var(--nav) + 16px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;z-index:9;background:#5a241e;color:#ffe3df;border-radius:var(--r);padding:13px 16px;box-shadow:0 6px 24px rgba(0,0,0,.6)}
-.ver{margin-top:18px;text-align:center}
+.ver{margin-top:18px;text-align:center}#oldpc{padding:12px 14px}#wbusy{padding:14px 16px}#wnote{margin-bottom:12px}
 
 /* ---------- 태블릿과 큰 화면: 왼쪽 메뉴 · 목록 · 내용 ---------- */
 @media (min-width:820px){

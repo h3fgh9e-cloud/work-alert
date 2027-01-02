@@ -1,7 +1,7 @@
 /* 휴대폰과 태블릿에서 작업을 보고 지시하는 화면. 내용은 이 기기와 PC만 풀 수 있다.
    휴대폰: 아래 메뉴(현황·작업·대화·알림) → 목록 → 내용이 한 칸씩. 태블릿(820px 이상): 메뉴 · 목록 · 내용을 나란히. */
 "use strict";
-const VER = "27"; // 휴대폰 페이지를 올릴 때마다 올린다. index.html의 ?v= 도 같이 바꾼다
+const VER = "28"; // 휴대폰 페이지를 올릴 때마다 올린다. index.html의 ?v= 도 같이 바꾼다
 const $ = id => document.getElementById(id), show = (id, v) => { $(id).hidden = !v; };
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 const el = (tag, o = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(o)) k === "class" ? e.className = v : /^(data-|aria-|role$)/.test(k) ? e.setAttribute(k, v) : e[k] = v; e.append(...kids.filter(k => k != null && k !== false && k !== "")); return e; };
@@ -16,7 +16,7 @@ const hash = location.hash.slice(1);
 if (/^B[\w-]{86}\.[\w-]{22}\.[\w-]{43}$/.test(hash)) { if (store.get("qr") !== hash) { store.set("qr", hash); store.set("link", hash); store.set("sub", null); store.set("ok", null); } history.replaceState(null, "", location.pathname); }
 const full = store.get("link"), [pub, room, secret] = (full || "").split(".");
 
-let reg = null, tab = "now", detail = null, S = null, T = null, J = null, jid = null, take = null, gateKey = "", timer = 0, skew = 0, busy = false, allDone = false, lastS = 0, lastT = 0, wline = "auto";
+let reg = null, tab = "now", detail = null, S = null, T = null, J = null, jid = null, take = null, gateKey = "", timer = 0, skew = 0, busy = false, allDone = false, lastS = 0, lastT = 0, wline = "auto", TK = null;
 const filt = { st: "all", lid: "", lname: "", q: "" };
 const link = full && !other && !(android && installed) ? new Link(room, secret, () => { sync(); draw(); }) : null;
 const NAME = { queued: "순서 대기", working: "작업 중", ask: "승인 필요", done: "결과 확인", stopped: "멈춤", shipped: "완료" }, RANK = ["ask", "done", "stopped", "working", "queued", "shipped"];
@@ -70,6 +70,7 @@ async function sync() {
     busy = true;
     try {
       if (detail === "job" && jid) { const id = jid, r = await link.ask("job", { id, rev: J?.id === id ? J.rev : -1, pk: J?.id === id ? J.pk : "" }); clock(r.now); if (id === jid && detail === "job") { if (r.same) J.doing = r.doing; else J = r; } }
+      if (detail === "write" && take && TK?.id === take.id && Date.now() - TK.got > 6000) talkLoad(take.id);
       const list = wide() || !detail;
       if (list && tab === "talks" && Date.now() - lastT > 8000) { T = await link.ask("talks"); clock(T.now); lastT = Date.now(); }
       if (Date.now() - lastS > (list && tab !== "talks" ? 3000 : 12000)) { S = await link.ask("state"); clock(S.now); lastS = Date.now(); store.set("last", JSON.stringify({ ...S, seen: Date.now() })); }
@@ -109,14 +110,14 @@ async function draw() {
   for (const t of ["now", "jobs", "talks", "log"]) show(t, tab === t);
   $("stitle").textContent = { now: "업무 현황", jobs: "작업", talks: "VSCode 대화", log: "받은 알림" }[tab];
   $("state").textContent = conn; $("state").className = on ? "on" : link.pc === false ? "off" : "";
-  show("noalert", perm !== "granted" || !store.get("sub")); show("new", tab === "now" || tab === "jobs");
+  show("noalert", perm !== "granted" || !store.get("sub")); show("new", tab === "now" || tab === "jobs"); show("oldpc", !!on && !!S && !(S.api >= 28));
   const need = (list()?.jobs || []).filter(j => j.status === "ask" || j.status === "done").length; $("ncnt").textContent = need; show("ncnt", need > 0); $("ncnt").setAttribute("aria-label", `확인할 것 ${need}건`);
   show("upd", tab === "now" && !!S); if (S) $("upd").textContent = `${hhmm(new Date(lastS))}에 받아 온 내용이에요. 저절로 새로 받아요.`;
   if (tab === "now") drawNow(); else if (tab === "jobs") drawJobs(); else if (tab === "talks") drawTalks(); else await drawLog();
   // 내용 칸
-  show("empty", !detail); show("jview", detail === "job"); show("wview", detail === "write"); show("wfoot", detail === "write");
-  $("title").textContent = !detail ? "작업 내용" : detail === "write" ? (take ? "이어서 하기" : "지시하기") : J?.title || "작업";
-  if (detail === "job") drawJob(); else { for (const x of ["gate", "say", "jstop", "jship", "jfiles", "shipnote"]) show(x, false); $("jstate").textContent = detail === "write" && take ? take.name : ""; $("jstate").className = ""; }
+  show("empty", !detail); show("jview", detail === "job"); show("wview", detail === "write"); const hot = detail === "write" && !!take && busyTalk(take); show("wfoot", detail === "write" && !hot); show("wbusy", hot); show("wmodes", !hot); show("wnote", detail === "write" && !!take && !hot); show("tload", detail === "write" && !!take);
+  $("title").textContent = !detail ? "작업 내용" : detail === "write" ? (take ? take.name : "지시하기") : J?.title || "작업";
+  if (detail === "job") drawJob(); else { for (const x of ["gate", "say", "jstop", "jship", "jfiles", "shipnote"]) show(x, false); const got = take && TK?.id === take.id ? ` · ${hhmm(new Date(TK.got))}에 불러옴` : ""; $("jstate").textContent = detail !== "write" || !take ? "" : link.pc === false ? offText()[0] : (LIVE[take.status] || LIVE.idle)[1] + got; $("jstate").className = detail === "write" && take ? (link.pc === false ? "off" : take.status === "busy" ? "on" : take.status === "waiting" ? "ask" : "") : ""; }
   $("mfoot").classList.toggle("none", ![...$("mfoot").children].some(c => !c.hidden));
   for (const b of ["wgo", "sgo"]) $(b).disabled = !on || !!draw.sending;
   placeTb();
@@ -139,11 +140,12 @@ function drawNow() {
   const a = L.jobs || [], n = s => a.filter(j => s.includes(j.status)).length;
   const see = a.filter(j => ["ask", "done", "stopped"].includes(j.status)).sort(rank), run = a.filter(j => ["working", "queued"].includes(j.status)).sort(rank);
   const kpi = (label, v, c, f) => el("button", { class: (v ? c : "zero"), "data-f": f, "aria-label": `${label} ${v}건 보기` }, el("b", { textContent: v }), el("span", { textContent: label }));
-  put($("now"), off + link.why + jobsKey(a) + JSON.stringify([L.lines, L.lim]), () => [
+  put($("now"), off + link.why + jobsKey(a) + JSON.stringify([L.lines, L.lim]) + talksKey(L.talks || []), () => [
     off ? offBox(L) : null,
     el("div", { class: "kpi" }, kpi("가동", n(["working"]), "ok", "run"), kpi("대기", n(["queued"]), "", "run"), kpi("확인", n(["ask", "done"]), "wa", "see"), kpi("멈춤", n(["stopped"]), "bad", "see")),
     sec("지금 볼 것", see.length ? `${see.length}건` : ""),
     ...(see.length ? see.map(j => jobCard(j, true)) : [el("p", { class: "calm", textContent: "승인하거나 결과를 볼 작업이 없어요." })]),
+    (L.talks || []).length ? sec("최근 VSCode 대화", "누르면 내용이 보여요") : null, ...(L.talks || []).map(talkCard),
     run.length ? sec("진행 중", `${run.length}건`) : null, ...run.map(j => jobCard(j)),
     (L.lines || []).length ? sec("업무 구역", "누르면 그 구역 작업만 보여요") : null, zones(L), ...lims(L)]);
 }
@@ -178,12 +180,17 @@ function drawJobs() {
 }
 
 const LIVE = { busy: ["working", "VSCode에서 작업 중"], waiting: ["ask", "VSCode에서 답 기다림"], idle: ["queued", "열려 있음"], "": ["shipped", "닫힘"] };
+const busyTalk = t => t.status === "busy" || t.status === "waiting";
+const talksKey = a => JSON.stringify(a.map(t => [t.id, t.status, t.name, ago(t.at), t.last])) + (take?.id || "");
+function talkCard(t) {
+  const [c, n] = LIVE[t.status] || LIVE.idle, pv = plain(t.last);
+  return el("button", { class: "card " + c + (take?.id === t.id ? " on" : ""), "data-talk": t.id }, el("span", { class: "dot" }), el("span", { class: "ct" }, el("b", { textContent: t.name }), el("span", { class: "mt" }, el("em", { textContent: n }), " · " + ago(t.at)), pv ? el("span", { class: "pv", textContent: pv }) : null), svg(GO));
+}
 function drawTalks() {
   if (!T) return put($("talks"), "w" + link.pc + link.why, waitBox);
   const by = {}; for (const t of T.talks) (by[t.folder] ??= []).push(t);
-  put($("talks"), JSON.stringify(T.talks.map(t => [t.id, t.status, t.name, ago(t.at)])), () => [el("p", { class: "meta", textContent: "누르면 지금까지의 대화를 보고 이어서 시킬 수 있어요. VSCode에서 닫힌 대화는 같은 대화에, 열려 있는 대화는 복사본으로 이어져요." }),
-    ...Object.entries(by).flatMap(([f, ts]) => [el("h2", { class: "grp", textContent: f.replace(/^VSCode 작업 - /, "") }), ...ts.map(t => { const [c, n] = LIVE[t.status] || LIVE.idle, busyNow = t.status === "busy" || t.status === "waiting";
-      return el("button", { class: "card " + c, "data-talk": t.id, disabled: busyNow }, el("span", { class: "dot" }), el("span", { class: "ct" }, el("b", { textContent: t.name }), el("span", { class: "mt" }, el("em", { textContent: n }), " · " + ago(t.at)), busyNow ? el("span", { class: "pv", textContent: "VSCode에서 끝난 뒤에 이어서 할 수 있어요." }) : null), svg(GO)); })])]);
+  put($("talks"), talksKey(T.talks), () => [el("p", { class: "meta", textContent: "누르면 지금까지의 대화가 보여요. 작업 중인 대화도 볼 수 있고, 끝나면 이어서 시킬 수 있어요. VSCode에서 닫힌 대화는 같은 대화에, 열려 있는 대화는 복사본으로 이어져요." }),
+    ...Object.entries(by).flatMap(([f, ts]) => [el("h2", { class: "grp", textContent: f.replace(/^VSCode 작업 - /, "") }), ...ts.map(talkCard)])]);
 }
 const ver = () => el("p", { class: "meta ver", textContent: `화면 판 ${VER} · 새 판이 나오면 저절로 바뀌어요` });
 async function drawLog() {
@@ -212,7 +219,7 @@ function logKids(log, more) {
   for (const e of log) { if (e.k === "tool") { n++; continue; } steps(); kids.push(e.k === "text" ? el("div", { class: "say ai" }, ...rich(e.x)) : el("div", { class: "say " + e.k, textContent: said(e.x) + (e.w ? "\n(지금 하는 일이 끝나면 이어서 해요)" : "") })); } steps();
   return kids;
 }
-const M = () => $("mscroll");
+const M = () => $("mscroll"), toTop = e => { M().scrollTop += e.getBoundingClientRect().top - M().getBoundingClientRect().top - 12; };
 function drawJob() {
   const ok = J && J.id === jid, L = $("jlog");
   const st = ok ? (J.pending[0]?.questions ? "답 필요" : NAME[J.status]) + (J.status === "working" && J.doing ? " · " + J.doing : "") : "불러오는 중";
@@ -224,7 +231,7 @@ function drawJob() {
     const m = M(), same = L._k?.startsWith(J.id + ":"), low = m.scrollTop + m.clientHeight > m.scrollHeight - 160;
     L.replaceChildren(...logKids(J.log, J.more)); L._k = key;
     const last = [...L.querySelectorAll(".say.ai")].pop(); if (last && (J.status === "done" || J.status === "shipped")) last.classList.add("last");
-    if (!same || low) requestAnimationFrame(() => { J?.status === "done" && last && !same ? m.scrollTop = last.offsetTop - 12 : m.scrollTop = m.scrollHeight; });
+    if (!same || low) requestAnimationFrame(() => { J?.status === "done" && last ? toTop(last) : m.scrollTop = m.scrollHeight; });
   }
   show("jfiles", J.files.length > 0); $("jfiles").textContent = "만든 파일(PC에 있어요): " + J.files.join(", ");
   const run = ["working", "ask", "queued"].includes(J.status); show("jstop", run); show("jship", J.status === "done" || J.status === "stopped"); show("shipnote", J.status === "done"); $("jship").textContent = J.status === "done" ? "완료 처리" : "그만두기";
@@ -260,21 +267,36 @@ const MODEHELP = { auto: "위험한 일만 물어보고 나머지는 알아서 �
 const mode = () => document.querySelector("#wmode input:checked")?.value || "auto";
 const lineInfo = id => (S?.lines || []).find(l => l[0] === id);
 function compose(t, line) {
-  take = t; wline = line || "auto"; const W = $("wtext");
+  take = t; TK = null; wline = line || "auto"; const W = $("wtext");
   show("wlog", !!t); $("wlog").replaceChildren(); if (t) talkLoad(t.id);
   show("wlines", !t); show("wtbox", !t); t ? $("wfoot").prepend(W) : $("wtbox").append(W);
   W.rows = t ? 1 : 7; W.setAttribute("aria-label", t ? "이어서 할 일" : "할 일");
   const m = ["auto", "edits", "ask"].includes(store.get("mode")) ? store.get("mode") : "auto"; document.querySelector(`#wmode input[value="${m}"]`).checked = true; $("wmodehelp").textContent = MODEHELP[m];
-  W.value = store.get("draft" + (t?.id || "")) || ""; $("wgo").textContent = t ? "보내기" : "작업 시작"; $("wnote").textContent = t ? `‘${t.name}’ 대화를 이어서 해요. 아래에 적어 보내면 돼요.` : ""; show("wnote", !!t);
+  W.value = store.get("draft" + (t?.id || "")) || ""; $("wgo").textContent = t ? "보내기" : "작업 시작"; $("wnote").textContent = t ? `‘${t.name}’ 대화를 이어서 해요. 아래에 적어 보내면 돼요.` : ""; 
   $("wchips").replaceChildren(...[["auto", "알아서 골라 줘"], ...(S?.lines || []).map(l => [l[0], l[1]])].map(([v, n]) => el("label", {}, el("input", { type: "radio", name: "wline", value: v, checked: v === wline }), n)));
   $("wdir").replaceChildren(...(S?.folders || []).map(([v, n]) => el("option", { value: v, textContent: n }))); lineSet();
   openDetail("write"); grow(W);
 }
 function lineSet() { show("wdirs", wline === "vs" && $("wdir").options.length > 0); if (!take) $("wtext").placeholder = lineInfo(wline)?.[2] || "말하듯이 적어 주세요"; else $("wtext").placeholder = "이어서 할 일"; }
-async function talkLoad(id) {
-  const W = $("wlog"); W.replaceChildren(el("p", { class: "meta", textContent: "지금까지의 대화를 불러오는 중이에요." }));
-  try { const r = await link.ask("talk", { id }, 30000); if (take?.id !== id) return; W.replaceChildren(...logKids(r.log, r.more)); requestAnimationFrame(() => { M().scrollTop = M().scrollHeight; }); }
-  catch (e) { if (take?.id === id) W.replaceChildren(el("p", { class: "meta", textContent: "대화 내용을 불러오지 못했어요. " + e.message })); }
+/* VSCode 대화 내용. 처음 열 때, 6초마다, 그리고 새로 불러오기를 누를 때 받는다. 달라진 것이 없으면 PC가 상태만 알려 준다 */
+async function talkLoad(id, hand) {
+  if (talkLoad.on === id) return; talkLoad.on = id;
+  const W = $("wlog"), b = $("tload"), first = TK?.id !== id; if (first) W.replaceChildren(el("p", { class: "meta", textContent: "지금까지의 대화를 불러오는 중이에요." }));
+  if (first || hand) { b.disabled = true; b.textContent = "불러오는 중"; }
+  try {
+    const r = await link.ask("talk", { id, at: first ? 0 : TK.at }, 30000); if (take?.id !== id) return;
+    clock(r.now); if (r.status != null) take = { ...take, status: r.status };
+    if (!r.same) {
+      const m = M(), low = m.scrollTop + m.clientHeight > m.scrollHeight - 160;
+      W.replaceChildren(...logKids(r.log, r.more));
+      if (first || hand || low) requestAnimationFrame(() => { const last = [...W.querySelectorAll(".say.ai")].pop(); last && !busyTalk(take || {}) ? toTop(last) : m.scrollTop = m.scrollHeight; });
+    }
+    TK = { id, at: r.same ? TK.at : r.at || 0, got: Date.now() };
+    const all = [...W.querySelectorAll(".say.ai")]; all.forEach((x, i) => x.classList.toggle("last", i === all.length - 1 && !busyTalk(take)));
+  } catch (e) {
+    if (take?.id !== id) return; const why = /할 수 없는 일/.test(e.message) ? "PC의 업무 공장이 예전 판이라 대화 내용을 보내지 못해요. PC에서 창을 닫고 바탕화면 아이콘으로 다시 열어 주세요." : "대화 내용을 불러오지 못했어요. " + e.message;
+    if (first) W.replaceChildren(el("p", { class: "calm", textContent: why })); else if (hand) fail(Error(why));
+  } finally { if (talkLoad.on === id) { talkLoad.on = null; b.disabled = false; b.textContent = "새로 불러오기"; } draw(); }
 }
 
 /* ---------- 누르기 ---------- */
@@ -282,6 +304,7 @@ $("wmode").onchange = e => { store.set("mode", e.target.value); $("wmodehelp").t
 $("wchips").onchange = e => { wline = e.target.value; lineSet(); };
 $("on").onclick = () => turnOn($("on")); $("alerton").onclick = () => Notification.permission === "denied" ? fail(Error("크롬 주소창 왼쪽의 아이콘 → 권한 → 알림에서 허용해 주세요.")) : turnOn($("alerton"));
 $("copyurl").onclick = async () => { const b = $("copyurl"); try { await navigator.clipboard.writeText(location.origin + location.pathname + (full ? "#" + full : "")); b.textContent = "복사했어요"; } catch { b.textContent = "복사하지 못했어요"; } setTimeout(() => { b.textContent = "주소 복사"; }, 2000); };
+$("tload").onclick = () => take && talkLoad(take.id, true);
 $("gate").oninput = () => fail();
 $("back").onclick = () => history.back(); $("new").onclick = $("new2").onclick = () => compose(null);
 $("q").oninput = () => { filt.q = $("q").value; drawJobs(); };
@@ -299,7 +322,7 @@ document.addEventListener("click", async e => {
   if ("lid" in d) { filt.lid = d.lid; filt.lname = d.lname || ""; if (d.lid) { filt.st = "all"; tab = "jobs"; $("sscroll").scrollTop = 0; } draw(); return; }
   if (d.wline) return compose(null, d.wline);
   if (d.more) { allDone = true; return drawJobs(); }
-  if (d.talk) return compose(T.talks.find(t => t.id === d.talk));
+  if (d.talk) { const t = [...(tab === "talks" ? T?.talks || [] : []), ...(list()?.talks || []), ...(T?.talks || [])].find(t => t.id === d.talk); return t && compose(t); }
   if (d.copy) { try { await navigator.clipboard.writeText(b.previousSibling.textContent); b.textContent = "복사했어요"; } catch { b.textContent = "길게 눌러 복사하세요"; } return; }
   if (d.ans) {
     const p = J?.pending[0]; if (!p) return; const a = { id: jid, rid: p.rid, action: d.ans };
