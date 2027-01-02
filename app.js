@@ -1,5 +1,6 @@
 /* 휴대폰에서 작업을 보고 지시하는 화면. 내용은 이 휴대폰과 PC만 풀 수 있다. */
 "use strict";
+const VER = "26"; // 휴대폰 페이지를 올릴 때마다 올린다. index.html의 ?v= 도 같이 바꾼다
 const $ = id => document.getElementById(id), show = (id, v) => { $(id).hidden = !v; };
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 const el = (tag, o = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(o)) k === "class" ? e.className = v : k.startsWith("data-") || k === "aria-label" || k === "aria-selected" ? e.setAttribute(k, v) : e[k] = v; e.append(...kids.filter(k => k != null)); return e; };
@@ -63,7 +64,14 @@ async function sync() {
     } catch (e) { if (/꺼 두었어요|찾지 못했어요/.test(e.message)) { fail(e); if (view === "job") go("home"); } }
     busy = false; renew(); draw();
   }
+  if (view === "home") fresh();
   timer = setTimeout(sync, view === "job" ? 2000 : view === "home" && tab === "talks" ? 8000 : 3500);
+}
+
+/* 새 판이 올라왔으면 목록 화면에 있을 때 저절로 새로 고친다. 같은 판으로 두 번 고치지는 않는다 */
+async function fresh() {
+  if (fresh.t > Date.now() - 300000) return; fresh.t = Date.now();
+  try { const m = (await (await fetch("app.js?check=" + Date.now(), { cache: "no-store" })).text()).match(/const VER = "(\w+)"/); if (m && m[1] !== VER && store.get("upd") !== m[1] && view === "home") { store.set("upd", m[1]); location.reload(); } } catch {}
 }
 
 /* ---------- 그리기 ---------- */
@@ -102,8 +110,9 @@ function drawTalks() {
   if (!T) return put($("talks"), "wait" + link.pc + link.why, () => link.pc === false ? [el("div", { id: "off" }, el("h2", { textContent: offText()[0] }), el("p", { textContent: offText()[1] }))] : [el("p", { textContent: "불러오는 중이에요." })]);
   put($("talks"), JSON.stringify(T.talks.map(t => [t.id, t.status, t.name, ago(t.at)])), () => [el("p", { textContent: "누르면 지금까지의 대화가 보이고 이어서 시킬 수 있어요. VSCode에서 닫힌 대화는 같은 대화에, 열려 있는 대화는 복사본으로 이어져요." }), ...T.talks.map(t => { const [c, n] = LIVE[t.status] || LIVE.idle; return card({ "data-talk": t.id, disabled: t.status === "busy" || t.status === "waiting" }, c, t.name, n + " · " + ago(t.at), "", t.folder); })]);
 }
+const ver = () => el("p", { class: "steps ver", textContent: `화면 판 ${VER} · 새 판이 나오면 저절로 바뀌어요` });
 async function drawLog() {
-  const a = await readLog(); put($("log"), JSON.stringify(a.map(x => x.at)), () => a.length ? a.map(x => { const d = new Date(x.at), h = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); return el("div", { class: "line" }, el("span", { textContent: x.t }), el("time", { textContent: d.toDateString() === new Date().toDateString() ? h : `${d.getMonth() + 1}/${d.getDate()} ${h}` })); }) : [el("p", { textContent: "아직 받은 알림이 없어요." })]);
+  const a = await readLog(); put($("log"), JSON.stringify(a.map(x => x.at)), () => a.length ? a.map(x => { const d = new Date(x.at), h = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); return el("div", { class: "line" }, el("span", { textContent: x.t }), el("time", { textContent: d.toDateString() === new Date().toDateString() ? h : `${d.getMonth() + 1}/${d.getDate()} ${h}` })); }).concat(ver()) : [el("p", { textContent: "아직 받은 알림이 없어요." }), ver()]);
 }
 /* 답변 글: 굵은 글씨, 목록, 코드 칸만 꾸민다. 글은 모두 글자로만 넣는다 */
 function rich(t) {
@@ -141,7 +150,7 @@ function drawJob() {
   const p = J.pending[0], gk = p ? p.rid : ""; show("gate", !!p); show("say", !p); if (gk === gateKey) return; gateKey = gk; if (!p) return;
   const G = $("gate");
   if (p.questions) G.replaceChildren(el("h2", { textContent: "질문에 답해 주세요" }), ...p.questions.map((q, i) => el("fieldset", { "data-q": i }, el("legend", { textContent: q.question }), ...q.options.map(o => el("label", { class: "opt" }, el("input", { type: q.multiSelect ? "checkbox" : "radio", name: "q" + i, value: o.label }), el("span", {}, el("b", { textContent: o.label }), o.description ? el("small", { textContent: o.description }) : null))), el("input", { type: "text", placeholder: "직접 답하기", "aria-label": "직접 답하기" }))), el("button", { "data-ans": "allow", textContent: "답 보내기" }));
-  else G.replaceChildren(el("h2", { textContent: p.what }), p.path ? el("p", { class: "path", textContent: p.path }) : null, ...p.parts.flatMap(([t, x, c]) => [el("p", { textContent: t + (c ? " (길어서 앞부분만 보여요. 전체는 PC에서 확인하세요)" : "") }), el("pre", { textContent: x })]), ...(J.waits > 1 ? [el("p", { textContent: `이 다음에 ${J.waits - 1}건이 더 있어요.` })] : []), el("input", { type: "text", id: "why", placeholder: "거절한다면 이유 (선택)", "aria-label": "거절 이유" }), el("div", { class: "row" }, el("button", { class: "no", "data-ans": "deny", textContent: "거절" }), el("button", { "data-ans": "allow", textContent: "승인" })), p.always ? el("button", { class: "sub", "data-ans": "always", textContent: p.edits ? "이 작업의 파일 수정은 모두 승인" : "이 작업에서 같은 일은 계속 승인" }) : "");
+  else G.replaceChildren(el("h2", { textContent: p.what }), p.path ? el("p", { class: "path", textContent: p.path }) : null, ...p.parts.flatMap(([t, x, c]) => [el("p", { textContent: t + (c ? " (길어서 앞부분만 보여요. 전체는 PC에서 확인하세요)" : "") }), el("pre", { textContent: x })]), ...(J.waits > 1 ? [el("p", { textContent: `이 다음에 ${J.waits - 1}건이 더 있어요.` })] : []), el("input", { type: "text", id: "why", placeholder: "거절한다면 이유 (선택)", "aria-label": "거절 이유" }), el("div", { class: "row" }, el("button", { class: "no", "data-ans": "deny", textContent: "거절" }), el("button", { "data-ans": "allow", textContent: "승인" })), el("button", { class: "sub", "data-ans": "auto", textContent: "이 작업은 앞으로 알아서 진행" }), p.always ? el("button", { class: "sub", "data-ans": "always", textContent: p.edits ? "이 작업의 파일 수정은 모두 승인" : "이 작업에서 같은 일은 계속 승인" }) : "");
   requestAnimationFrame(() => G.scrollIntoView({ block: "start" }));
 }
 

@@ -17,7 +17,7 @@ button.link{width:auto;min-height:44px;padding:4px 8px;background:none;color:#8e
 .cnt{display:inline-block;min-width:22px;margin-left:6px;padding:0 6px;border-radius:11px;background:#f3b62f;color:#06121c;font-size:13px;line-height:22px;vertical-align:1px}
 .grp{font-size:15px;font-weight:600;color:#a9bccb;margin:18px 0 8px}.grp:first-child{margin-top:2px}
 .card.shipped{background:#121c28}.card.shipped b{color:#c9d6e0;font-weight:500}.stale .card{opacity:.6}
-button.more{margin:2px 0 8px}
+button.more{margin:2px 0 8px}.ver{margin-top:18px;text-align:center}
 .list p{color:#a9bccb;font-size:15.5px}
 .card{display:grid;grid-template-columns:12px minmax(0,1fr);gap:1px 12px;text-align:left;background:#162231;color:#e3ebf2;padding:13px 14px;margin-bottom:8px;font-weight:400}
 .card i{width:12px;height:12px;border-radius:3px;background:#4a6075;margin-top:6px}.card.ask i,.card.done i{background:#f3b62f}.card.working i{background:#35b878}.card.stopped i{background:#f0604f}
